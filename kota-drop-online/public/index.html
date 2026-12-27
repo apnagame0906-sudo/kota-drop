@@ -34,7 +34,7 @@ const blocks=Array.from({length:60},(_,i)=>({x:(i*397+90)%1300+50,y:(i*631+170)%
 function push(o){for(const k of blocks){const n=d(o,k)||1;if(n<40){o.x=k.x+(o.x-k.x)/n*40;o.y=k.y+(o.y-k.y)/n*40}}}
 function sees(a,b){const vx=b.x-a.x,vy=b.y-a.y,l=vx*vx+vy*vy||1;return !blocks.some(k=>{const u=Math.max(0,Math.min(1,((k.x-a.x)*vx+(k.y-a.y)*vy)/l));return Math.hypot(a.x+vx*u-k.x,a.y+vy*u-k.y)<28})}
 function nextQ(){let left=Q.filter(q=>!used.includes(q[0]));if(!left.length){used=[];left=Q}const q=left[Math.random()*left.length|0];used.push(q[0]);try{localStorage.setItem('used',JSON.stringify(used))}catch(e){}return q}
-function show(html,btns){clearInterval(tick);box.hidden=false;box.innerHTML=html;btns.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;box.append(b)})}
+function show(html,btns){if(document.pointerLockElement)document.exitPointerLock();clearInterval(tick);box.hidden=false;box.innerHTML=html;btns.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;box.append(b)})}
 let uc=null,checked=false;const names={};let nameOf=q=>names[q.by]||'Unverified player';
 function login(){st='login';show(`<h1>Kota Drop</h1><p><b>Player login</b></p><p id='who'></p><p>Your name comes from your Claude account, so you can’t type someone else’s.</p>`,[[me?'Continue':'Play as unverified guest',menu]]);
 $('who').textContent=me?'Signed in as '+me:checked?'Your name could not be verified.':'Checking your account…'}
@@ -46,7 +46,7 @@ const rank=()=>rp>=1500?'AIR 1':rp>=800?'Topper':rp>=300?'Achiever':'Fresher';
 function menu(){st='menu';pvp=null;share2(null);show(`<h1>Kota Drop</h1><p>Rank: <b>${rank()}</b>, ${rp} RP</p><p id='who'></p>`,[["▶ Play",start],["How to play",help],["🔗 Share with friends",share]]);$('who').textContent='Player: '+(me||'Unverified guest')}
 function share(){const u='https://claude.ai/artifact/NvQPxL14abH8rm8gs4VMzm';
 show(`<p><b>Invite your friends</b></p><p>1. Press Claude’s Share button (outside the game) and add each friend.<br>2. Send them this link.</p><input id='ln' readonly value='${u}' style='width:100%;font:inherit;padding:8px;user-select:text'><p id='ok' role='status'></p>`,[["Copy link",()=>{$('ln').select();const fail=()=>$('ok').textContent='Select the link and copy it by hand.';try{navigator.clipboard.writeText(u).then(()=>$('ok').textContent='Link copied.',fail)}catch(e){fail()}}],["Back",menu]])}
-function help(){show("<p>Click the ground to walk. Drag to look around, scroll to zoom. WASD or arrows also move, Q and E turn.</p><p>Collect notes and bump into rivals to duel. Each question has 15 seconds. Bump into a friend for a 3-question duel. Stay inside the red ring. Rivals throw paper balls, so use crates and trees as cover. Defeat all 7 to win.</p><p>Each rival is 10 RP, victory is 100 RP and the bonus exam is 50 RP. Friends playing now show up on your map.</p>",[["Back",menu]])}
+function help(){show("<p>WASD or arrows move. Click the game, then move the mouse to look around. Esc frees the mouse, scroll zooms. On touch screens, tap to walk and drag to look.</p><p>Collect notes and bump into rivals to duel. Each question has 15 seconds. Bump into a friend for a 3-question duel. Stay inside the red ring. Rivals throw paper balls, so use crates and trees as cover. Defeat all 7 to win.</p><p>Each rival is 10 RP, victory is 100 RP and the bonus exam is 50 RP. Friends playing now show up on your map.</p>",[["Back",menu]])}
 function win(){st='end';addRP(100);show("<canvas id='post' width='600' height='760' style='position:static;width:100%;height:auto'></canvas><p>Screenshot your poster to share it.</p>",[["Bonus exam (+50 RP)",exam],["Play again",start],["Main menu",menu]]);
 const x=$('post').getContext('2d'),txt=(t,y,z,c)=>{x.font=`700 ${z}px Kalam,cursive`;x.fillStyle=c;x.fillText(t,300,y,540)};
 x.fillStyle='#17285c';x.fillRect(0,0,600,760);x.strokeStyle='#ffe45c';x.lineWidth=12;x.strokeRect(24,24,552,712);x.textAlign='center';
@@ -158,9 +158,12 @@ if(p){$('a').textContent='Focus '+Math.max(0,p.f);$('b').textContent='Notes '+p.
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys[e.key.length>1?e.key:e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.key.length>1?e.key:e.key.toLowerCase()]=0);
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,moved:0}};
-cv.onpointermove=e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;down.x=e.clientX;down.y=e.clientY;down.moved+=Math.abs(dx)+Math.abs(dy);
+const look=(dx,dy,k)=>{yaw-=dx*k;pit=Math.min(1.45,Math.max(.2,pit+dy*k*.6))};
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===cv)look(e.movementX,e.movementY,.003)});
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&box.hidden)cv.requestPointerLock?.()});
+cv.onpointermove=e=>{if(!down||document.pointerLockElement===cv)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;down.x=e.clientX;down.y=e.clientY;down.moved+=Math.abs(dx)+Math.abs(dy);
 if(down.moved>6){yaw-=dx*.008;pit=Math.min(1.45,Math.max(.2,pit+dy*.005))}};
-cv.onpointerup=e=>{if(down&&down.moved<=6&&ren&&p){const q=cv.getBoundingClientRect(),ray=new THREE.Raycaster(),hit=new THREE.Vector3();
+cv.onpointerup=e=>{if(e.pointerType!=='mouse'&&down&&down.moved<=6&&ren&&p){const q=cv.getBoundingClientRect(),ray=new THREE.Raycaster(),hit=new THREE.Vector3();
 ray.setFromCamera({x:(e.clientX-q.left)/q.width*2-1,y:1-(e.clientY-q.top)/q.height*2},cam);
 if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))touch={x:Math.min(W,Math.max(0,hit.x)),y:Math.min(W,Math.max(0,hit.z))}}down=null};
 cv.onpointercancel=()=>down=null;
