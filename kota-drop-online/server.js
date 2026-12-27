@@ -1,0 +1,39 @@
+const http=require('http'),fs=require('fs'),path=require('path'),{WebSocketServer}=require('ws');
+const Q=require('./questions.json'),rooms=new Map(),R=()=>80+Math.random()*1240,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const files={'/':'public/index.html','/online.js':'public/online.js','/three/build/three.min.js':'node_modules/three/build/three.min.js','/three/examples/js/objects/Reflector.js':'node_modules/three/examples/js/objects/Reflector.js'};
+const server=http.createServer((q,s)=>{const f=files[q.url.split('?')[0]];if(!f){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html; charset=utf-8'});fs.createReadStream(path.join(__dirname,f)).pipe(s)});
+const send=(p,m)=>p.ws?.readyState===1&&p.ws.send(JSON.stringify(m));
+const view=r=>({t:'state',code:r.code,phase:r.phase,host:r.host,zone:r.zone,notes:r.notes,winner:r.winner,players:[...r.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,n:p.n,f:p.f,alive:p.alive,on:!!p.ws}))});
+const all=r=>{const m=view(r);r.players.forEach(p=>send(p,m))};
+function start(r){r.phase='play';r.t0=Date.now();r.zone=1000;r.winner=null;r.duels=new Set();r.notes=Array.from({length:28},(_,id)=>({id,x:R(),y:R()}));
+r.players.forEach(p=>Object.assign(p,{x:R(),y:R(),n:0,f:100,alive:true,duel:null,safe:Date.now()+7000,last:Date.now()}));r.players.forEach(p=>send(p,{t:'spawn',x:p.x,y:p.y}))}
+function ask(d){d.q=Q[Math.random()*Q.length|0];d.o=d.q.slice(1).sort(()=>Math.random()-.5);d.ans=new Map();d.end=Date.now()+15000;d.ps.forEach(p=>send(p,{t:'q',i:d.i,q:d.q[0],o:d.o,vs:d.ps.find(x=>x!==p).name,score:d.score.get(p)}))}
+function step(r,d){d.ps.forEach(p=>{if(d.ans.get(p)===d.q[1])d.score.set(p,d.score.get(p)+1)});if(++d.i<3)return ask(d);finish(r,d)}
+function finish(r,d,quit){r.duels.delete(d);const[a,b]=d.ps,sa=d.score.get(a),sb=d.score.get(b);let w=quit?d.ps.find(p=>p!==quit):sa>sb?a:sb>sa?b:null;
+if(w){const l=w===a?b:a;w.n+=l.n;l.n=0;l.f-=34}d.ps.forEach(p=>{p.duel=null;p.safe=Date.now()+5000;send(p,{t:'res',win:w?w===p:null})})}
+function tick(r){const now=Date.now();if(r.phase!=='play')return;const el=(now-r.t0)/1000;r.zone=Math.max(170,1000-Math.max(0,el-4)*11);
+for(const p of r.players.values()){if(!p.ws&&now-p.gone>20000)p.alive=false;if(!p.alive)continue;
+if(el>4&&!p.duel&&dist(p,{x:700,y:700})>r.zone)p.f-=1;
+r.notes=r.notes.filter(n=>{if(el>4&&dist(n,p)<30){p.n++;p.f=Math.min(100,p.f+5);return false}return true});if(p.f<=0)p.alive=false}
+for(const d of r.duels){const dead=d.ps.find(p=>!p.alive);if(dead)finish(r,d,dead);else if(now>d.end||d.ans.size===2)step(r,d)}
+const free=[...r.players.values()].filter(p=>p.alive&&p.ws&&!p.duel&&now>p.safe);
+for(const a of free)for(const b of free)if(a!==b&&!a.duel&&!b.duel&&dist(a,b)<50){const d={ps:[a,b],i:0,score:new Map([[a,0],[b,0]])};a.duel=b.duel=d;r.duels.add(d);ask(d)}
+const live=[...r.players.values()].filter(p=>p.alive);
+if(live.length<=1||el>180){r.phase='over';r.duels.clear();r.winner=live.sort((a,b)=>b.n-a.n||b.f-a.f)[0]?.id??null}}
+setInterval(()=>rooms.forEach(r=>{tick(r);all(r);if([...r.players.values()].every(p=>!p.ws&&Date.now()-p.gone>60000))rooms.delete(r.code)}),100);
+let next=1;new WebSocketServer({server,maxPayload:2000}).on('connection',ws=>{let r,p;
+ws.on('message',raw=>{let m;try{m=JSON.parse(raw)}catch{return}if(!m)return;const fail=e=>ws.send(JSON.stringify({t:'error',e}));
+if(!p){const name=String(m.name||'Player').trim().slice(0,14)||'Player';
+if(m.t==='create'){const code=Math.random().toString(36).slice(2,7).toUpperCase();r={code,players:new Map(),phase:'lobby',notes:[],duels:new Set(),zone:1000};rooms.set(code,r)}
+else{r=rooms.get(String(m.code||'').toUpperCase());if(!r)return fail('Room not found')}
+if(m.t==='rejoin'){p=[...r.players.values()].find(x=>x.token===m.token);if(!p)return fail('Session expired');p.ws?.close();p.ws=ws;if(p.duel)send(p,{t:'q',i:p.duel.i,q:p.duel.q[0],o:p.duel.o,vs:'your rival',score:p.duel.score.get(p)})}
+else if(m.t==='create'||m.t==='join'){if(r.phase==='play')return fail('Match already running');if(r.players.size>=8)return fail('Room is full');
+if([...r.players.values()].some(x=>x.name.toLowerCase()===name.toLowerCase()))return fail('That name is taken');
+p={id:next++,token:require('crypto').randomUUID(),name,ws,x:700,y:700,n:0,f:100,alive:true};r.players.set(p.id,p);r.host??=p.id}else return;
+send(p,{t:'joined',id:p.id,token:p.token,code:r.code,x:p.x,y:p.y});return all(r)}
+if(p.ws!==ws)return;
+if(m.t==='start'&&p.id===r.host&&r.phase!=='play'){if([...r.players.values()].filter(x=>x.ws).length<2)return fail('Need at least 2 players');r.players.forEach(x=>{if(!x.ws)r.players.delete(x.id)});start(r)}
+if(m.t==='pos'&&r.phase==='play'&&p.alive&&!p.duel&&Number.isFinite(m.x)&&Number.isFinite(m.y)){const now=Date.now(),max=300*Math.min(1,(now-p.last)/1000)+15,dx=m.x-p.x,dy=m.y-p.y,k=Math.min(1,max/(Math.hypot(dx,dy)||1));p.x=Math.max(0,Math.min(1400,p.x+dx*k));p.y=Math.max(0,Math.min(1400,p.y+dy*k));p.last=now}
+if(m.t==='ans'&&p.duel&&m.i===p.duel.i&&!p.duel.ans.has(p))p.duel.ans.set(p,m.a)});
+ws.on('close',()=>{if(!p||p.ws!==ws)return;p.ws=null;p.gone=Date.now();if(r.phase==='lobby')r.players.delete(p.id);if(r.host===p.id)r.host=[...r.players.values()].find(x=>x.ws)?.id??null;all(r)})});
+server.listen(process.env.PORT||3000,()=>console.log('Kota Drop on http://localhost:'+(process.env.PORT||3000)));

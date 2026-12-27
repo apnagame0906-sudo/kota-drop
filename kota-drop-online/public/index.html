@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kota Drop</title>
+<meta name="claude:search" content="A 3D battle royale quiz game. Skydive into Kota, collect study notes, beat rivals in science and maths duels and reach the exam center while the map shrinks. Drawn like a ruled notebook.">
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f7f9fc;--line:#c5d6ee;--ink:#17285c;--red:#c9363f;--mark:#ffe45c;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#131a2e;--line:#2b3a63;--ink:#e6ecff;--red:#ff7b82;--mark:#8a7400;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#131a2e;--line:#2b3a63;--ink:#e6ecff;--red:#ff7b82;--mark:#8a7400;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:18px Kalam,cursive;display:flex;flex-direction:column;touch-action:none;user-select:none}
+#hud{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:2px solid var(--red);flex-wrap:wrap}
+#wrap{flex:1;position:relative;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%}
+#box{position:absolute;inset:0;margin:auto;width:min(92%,440px);height:fit-content;max-height:96%;overflow:auto;background:var(--paper);border:2px solid var(--ink);padding:16px}
+#box[hidden]{display:none}h1{margin:0;font-size:2.4rem}p{margin:8px 0}
+button{display:block;width:100%;margin-top:8px;padding:10px;font:inherit;color:var(--ink);background:transparent;border:2px solid var(--ink);cursor:pointer;text-align:left}
+button:hover,button:focus-visible{background:var(--mark)}
+#map{inset:8px 8px auto auto;width:140px;height:140px;border:2px solid var(--ink);background:var(--paper);pointer-events:none}#cv{cursor:grab;filter:contrast(1.08) saturate(1.18) sepia(.12)}#wrap::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(10,15,45,.4))}#box{z-index:2}#map{z-index:1}
+</style></head><body>
+<div id="hud"><span id="a">Kota Drop</span><span id="b"></span><span id="c"></span><button id="home" style="width:auto;margin:0;padding:0 10px">Menu</button></div>
+<div id="wrap"><canvas id="cv"></canvas><canvas id="map" width="280" height="280" aria-label="Radar of all players"></canvas><div id="box"></div></div>
+<script src="/three/build/three.min.js"></script>
+<script src="/three/examples/js/objects/Reflector.js"></script>
+<script>
+const $=i=>document.getElementById(i),cv=$('cv'),box=$('box');
+const Q=(`SI unit of energy?|Joule|Newton|Pascal;SI unit of power?|Watt|Joule|Volt;SI unit of pressure?|Pascal|Newton|Tesla;SI unit of frequency?|Hertz|Decibel|Henry;SI unit of charge?|Coulomb|Ampere|Farad;SI unit of capacitance?|Farad|Henry|Ohm;SI unit of magnetic flux?|Weber|Tesla|Henry;SI unit of inductance?|Henry|Farad|Weber;Speed of light in vacuum?|3×10⁸ m/s|3×10⁶ m/s|3×10¹⁰ m/s;Ohm’s law?|V = IR|V = I/R|V = I²R;Momentum equals?|mv|ma|½mv²;Work equals?|F·s·cos θ|F/s|m·v;Which is a vector?|Velocity|Speed|Mass;Which is a scalar?|Energy|Force|Acceleration;Lens used to correct myopia?|Concave|Convex|Cylindrical;Unit of lens power?|Dioptre|Lumen|Candela;Sound cannot travel through?|Vacuum|Water|Steel;Acceleration at the top of a throw?|g downward|Zero|g upward;Escape velocity from Earth?|11.2 km/s|7.9 km/s|3.1 km/s;Charge of an electron?|−1.6×10⁻¹⁹ C|+1.6×10⁻¹⁹ C|−9.1×10⁻³¹ C;Newton’s third law is about?|Action and reaction|Inertia|Gravitation;Device that steps up AC voltage?|Transformer|Rectifier|Galvanometer;Symbol of potassium?|K|P|Po;Symbol of iron?|Fe|Ir|I;Symbol of gold?|Au|Ag|Gd;Symbol of silver?|Ag|Au|Si;Symbol of lead?|Pb|Ld|Pt;Symbol of tin?|Sn|Ti|Tn;Atomic number of hydrogen?|1|2|0;Atomic number of oxygen?|8|16|6;Atomic number of nitrogen?|7|14|5;Atomic number of calcium?|20|40|18;Formula of common salt?|NaCl|KCl|NaOH;Formula of methane?|CH₄|C₂H₆|CO₂;Formula of ammonia?|NH₃|NH₄|N₂O;Formula of glucose?|C₆H₁₂O₆|C₁₂H₂₂O₁₁|C₂H₅OH;Formula of sulphuric acid?|H₂SO₄|H₂SO₃|HCl;Avogadro’s number?|6.022×10²³|6.022×10²²|3.011×10²³;Lightest element?|Hydrogen|Helium|Lithium;Most abundant gas in air?|Nitrogen|Oxygen|Argon;Liquid metal at room temperature?|Mercury|Sodium|Aluminium;Hardest natural substance?|Diamond|Graphite|Quartz;Isotopes differ in number of?|Neutrons|Protons|Electrons;A strong acid?|HCl|CH₃COOH|H₂CO₃;Rusting is an example of?|Oxidation|Sublimation|Distillation;Noble gas among these?|Neon|Chlorine|Oxygen;Bond in NaCl?|Ionic|Covalent|Metallic;Basic unit of life?|Cell|Tissue|Organ;Organ that pumps blood?|Heart|Liver|Kidney;Organ that filters blood into urine?|Kidney|Spleen|Lung;Largest human organ?|Skin|Liver|Brain;Number of chromosomes in a human body cell?|46|23|48;Pigment in red blood cells?|Haemoglobin|Melanin|Chlorophyll;Pigment in leaves?|Chlorophyll|Keratin|Haemoglobin;Cells that help clotting?|Platelets|Neurons|Red cells;Vitamin made in sunlight?|Vitamin D|Vitamin C|Vitamin B12;Scurvy is due to lack of?|Vitamin C|Vitamin A|Vitamin K;Hormone that lowers blood sugar?|Insulin|Glucagon|Adrenaline;Protein factory of the cell?|Ribosome|Lysosome|Vacuole;Plants lose water vapour by?|Transpiration|Respiration|Germination;Longest bone in the body?|Femur|Humerus|Tibia;Malaria is spread by?|Female Anopheles|Male Anopheles|Housefly;Father of genetics?|Mendel|Darwin|Lamarck;RNA has which base instead of thymine?|Uracil|Adenine|Guanine;Gas released in photosynthesis?|Oxygen|Nitrogen|Methane;12 × 12 = ?|144|124|154;15% of 200 = ?|30|15|35;√169 = ?|13|12|14;√225 = ?|15|25|14;2⁵ = ?|32|25|16;3⁴ = ?|81|64|27;5! = ?|120|60|24;17 + 28 = ?|45|35|55;9 × 13 = ?|117|107|127;144 ÷ 16 = ?|9|8|12;If 2x + 5 = 17, x = ?|6|11|7;If x² = 49 and x > 0, x = ?|7|9|24;cos 0° = ?|1|0|1/2;cos 60° = ?|1/2|√3/2|1;tan 45° = ?|1|0|√3;sin 90° = ?|1|0|1/2;Derivative of sin x?|cos x|−cos x|−sin x;Derivative of eˣ?|eˣ|x·eˣ⁻¹|ln x;∫ 2x dx = ?|x² + C|2 + C|x + C;ln 1 = ?|0|1|e;log₂ 8 = ?|3|4|2;Area of a circle?|πr²|2πr|πd;Volume of a sphere?|4πr³/3|4πr²|πr³/3;Smallest prime number?|2|1|3;Which is prime?|29|27|39;HCF of 12 and 18?|6|3|36;LCM of 4 and 6?|12|24|2;Interior angle of a regular hexagon?|120°|108°|135°;Slope of y = 3x + 2?|3|2|−3;i² = ?|−1|1|i;Sum of the first 10 natural numbers?|55|45|50;Probability of heads on a fair coin?|1/2|1/4|1;Hypotenuse for legs 3 and 4?|5|6|7;0.25 as a fraction?|1/4|1/5|2/5`).split(';').map(q=>q.split('|')).concat([["SI unit of force?","Newton","Joule","Watt"],["7 × 8 + 4 = ?","60","64","54"],["Atomic number of carbon?","6","12","8"],["Powerhouse of the cell?","Mitochondrion","Ribosome","Nucleus"],["Derivative of x²?","2x","x","x²/2"],["pH of pure water at 25 °C?","7","0","14"],["sin 30° = ?","1/2","1","√3/2"],["Chemical symbol of sodium?","Na","So","S"],["g on Earth is about?","9.8 m/s²","8.9 m/s²","98 m/s²"],["Which gas do plants absorb?","Carbon dioxide","Nitrogen","Hydrogen"],["If 3x = 27, x = ?","9","24","81"],["Universal donor blood group?","O negative","AB positive","A positive"],["Unit of electrical resistance?","Ohm","Volt","Ampere"],["Sum of angles in a triangle?","180°","360°","90°"],["Valency of oxygen?","2","1","6"],["log₁₀ 1000 = ?","3","10","100"],["DNA sugar is?","Deoxyribose","Ribose","Glucose"],["Kinetic energy formula?","½mv²","mv","mgh"]]);
+let used=[],tick=0;try{used=JSON.parse(localStorage.getItem('used'))||[]}catch(e){}
+const W=1400,C=W/2,R=(a,b)=>a+Math.random()*(b-a),d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+let st='menu',p,bots,notes,zone,t,keys={},touch=null,deck=[],last=0,shots=[],yaw=0,pit=.7,dist=400,down=null,room=null,me='',sent=0;
+window.claude?.use('room').then(x=>room=x).catch(()=>{});
+let friends=()=>room?room.peers().filter(q=>!q.sameTab&&Number.isFinite(q.presence.x)&&Number.isFinite(q.presence.y)):[];
+const blocks=Array.from({length:60},(_,i)=>({x:(i*397+90)%1300+50,y:(i*631+170)%1300+50,tree:i%2})).filter(o=>Math.hypot(o.x-700,o.y-700)>330);
+function push(o){for(const k of blocks){const n=d(o,k)||1;if(n<40){o.x=k.x+(o.x-k.x)/n*40;o.y=k.y+(o.y-k.y)/n*40}}}
+function sees(a,b){const vx=b.x-a.x,vy=b.y-a.y,l=vx*vx+vy*vy||1;return !blocks.some(k=>{const u=Math.max(0,Math.min(1,((k.x-a.x)*vx+(k.y-a.y)*vy)/l));return Math.hypot(a.x+vx*u-k.x,a.y+vy*u-k.y)<28})}
+function nextQ(){let left=Q.filter(q=>!used.includes(q[0]));if(!left.length){used=[];left=Q}const q=left[Math.random()*left.length|0];used.push(q[0]);try{localStorage.setItem('used',JSON.stringify(used))}catch(e){}return q}
+function show(html,btns){clearInterval(tick);box.hidden=false;box.innerHTML=html;btns.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;box.append(b)})}
+let uc=null,checked=false;const names={};let nameOf=q=>names[q.by]||'Unverified player';
+function login(){st='login';show(`<h1>Kota Drop</h1><p><b>Player login</b></p><p id='who'></p><p>Your name comes from your Claude account, so you can’t type someone else’s.</p>`,[[me?'Continue':'Play as unverified guest',menu]]);
+$('who').textContent=me?'Signed in as '+me:checked?'Your name could not be verified.':'Checking your account…'}
+function found(){checked=true;if(st==='login')login();else if(st==='menu')menu()}
+(window.claude?.use('user')||Promise.resolve(null)).then(async u=>{if(u){uc=u;me=(await u.me()).name}found()}).catch(found);
+let rp=0;try{rp=+localStorage.getItem('rp')||0}catch(e){}
+function addRP(n){rp+=n;try{localStorage.setItem('rp',rp)}catch(e){}}
+const rank=()=>rp>=1500?'AIR 1':rp>=800?'Topper':rp>=300?'Achiever':'Fresher';
+function menu(){st='menu';pvp=null;share2(null);show(`<h1>Kota Drop</h1><p>Rank: <b>${rank()}</b>, ${rp} RP</p><p id='who'></p>`,[["▶ Play",start],["How to play",help],["🔗 Share with friends",share]]);$('who').textContent='Player: '+(me||'Unverified guest')}
+function share(){const u='https://claude.ai/artifact/NvQPxL14abH8rm8gs4VMzm';
+show(`<p><b>Invite your friends</b></p><p>1. Press Claude’s Share button (outside the game) and add each friend.<br>2. Send them this link.</p><input id='ln' readonly value='${u}' style='width:100%;font:inherit;padding:8px;user-select:text'><p id='ok' role='status'></p>`,[["Copy link",()=>{$('ln').select();const fail=()=>$('ok').textContent='Select the link and copy it by hand.';try{navigator.clipboard.writeText(u).then(()=>$('ok').textContent='Link copied.',fail)}catch(e){fail()}}],["Back",menu]])}
+function help(){show("<p>Click the ground to walk. Drag to look around, scroll to zoom. WASD or arrows also move, Q and E turn.</p><p>Collect notes and bump into rivals to duel. Each question has 15 seconds. Bump into a friend for a 3-question duel. Stay inside the red ring. Rivals throw paper balls, so use crates and trees as cover. Defeat all 7 to win.</p><p>Each rival is 10 RP, victory is 100 RP and the bonus exam is 50 RP. Friends playing now show up on your map.</p>",[["Back",menu]])}
+function win(){st='end';addRP(100);show("<canvas id='post' width='600' height='760' style='position:static;width:100%;height:auto'></canvas><p>Screenshot your poster to share it.</p>",[["Bonus exam (+50 RP)",exam],["Play again",start],["Main menu",menu]]);
+const x=$('post').getContext('2d'),txt=(t,y,z,c)=>{x.font=`700 ${z}px Kalam,cursive`;x.fillStyle=c;x.fillText(t,300,y,540)};
+x.fillStyle='#17285c';x.fillRect(0,0,600,760);x.strokeStyle='#ffe45c';x.lineWidth=12;x.strokeRect(24,24,552,712);x.textAlign='center';
+txt('🏆',190,130,'#fff');txt('VICTORY',310,100,'#ffe45c');txt(me||'Player',420,64,'#fff');txt('Kota Drop champion',480,36,'#c5d6ee');
+txt(p.n+' notes collected',570,40,'#fff');txt(rank()+', '+rp+' RP',640,44,'#ffe45c');txt('All 7 rivals defeated',700,30,'#c5d6ee')}
+function start(){pvp=null;share2(null);shots=[];yaw=0;pit=.7;dist=400;p={x:R(150,W-150),y:R(150,W-150),n:0,f:100,h:1,safe:0};t=0;zone=1000;
+bots=Array.from({length:7},(_,i)=>({x:R(80,W-80),y:R(80,W-80),n:1+i%4,a:R(0,7),name:["Topper Tina","Mock-test Manu","Formula Farhan","Revision Riya","Backbench Bunty","DPP Divya","Rank Rohit"][i]}));
+notes=Array.from({length:28},()=>({x:R(80,W-80),y:R(80,W-80)}));box.hidden=true;keys={};touch=null;st='drop'}
+function end(title,msg){st='end';show(`<h1>${title}</h1><p>${msg}</p><p>Notes: ${p.n}. Rank: ${rank()}, ${rp} RP</p>`,[["Play again",start],["Main menu",menu]])}
+function out(){end("Out this round","You respawn with the next batch. Collect more notes before picking a duel.")}
+function ask(head,cb){const q=nextQ(),o=q.slice(1).sort(()=>Math.random()-.5),end=Date.now()+15000;
+show(`<p>${head}</p><p id='tm' role='timer' style='color:var(--red);font-weight:700;margin:0'></p><progress id='pg' max='15' value='15' style='width:100%'></progress><p><b>${q[0]}</b></p>`,o.map(x=>[x,()=>{clearInterval(tick);Date.now()>end?cb(false,q[1]):cb(x===q[1],q[1])}]));
+const beat=()=>{const left=Math.max(0,(end-Date.now())/1000);$('tm').textContent='⏱ '+Math.ceil(left)+' s';$('pg').value=left;if(!left){clearInterval(tick);cb(false,q[1])}};tick=setInterval(beat,100);beat()}
+let pvp=null;const done=new Set();
+const myPeer=()=>room?.peers().find(q=>q.sameTab)?.peer;
+const share2=v=>room&&room.presence({duel:v}).catch(()=>{});
+function startPvp(q,id){pvp={peer:q.peer,id,name:nameOf(q),score:0,i:0,mine:null};st='quiz';shots=[];keys={};touch=null;share2({vs:q.peer,id,s:null});
+const go=()=>ask(`Friend duel. Question ${pvp.i+1} of 3. Score: ${pvp.score}`,ok=>{pvp.score+=ok?1:0;if(++pvp.i<3)return go();pvp.mine=pvp.score;pvp.wait=Date.now();share2({vs:pvp.peer,id:pvp.id,s:pvp.mine});
+show("<p id='vs'></p><p>Waiting for your friend to finish…</p>",[]);$('vs').textContent='You scored '+pvp.mine+' of 3.'});
+go()}
+function endPvp(msg){if(pvp.theirId)done.add(pvp.theirId);pvp=null;p.safe=5;if(p.f<=0)return out();st='quiz';show("<p id='vs'></p>",[["Back to the map",()=>{box.hidden=true;st='play'}]]);$('vs').textContent=msg}
+function checkPvp(){const me2=myPeer();if(!me2)return;const all=friends();
+if(pvp){const q=all.find(f=>f.peer===pvp.peer),o=q?.presence.duel;if(o&&o.vs===me2&&!done.has(o.id))pvp.theirId=o.id;
+if(pvp.mine===null)return;
+if(o&&o.vs===me2&&!done.has(o.id)&&Number.isInteger(o.s)&&o.s>=0&&o.s<=3){done.add(o.id);const a=pvp.mine,who=pvp.name;
+if(a>o.s){p.n+=2;addRP(10);endPvp(`You beat ${who}, ${a} to ${o.s}. +2 notes, +10 RP.`)}else if(a<o.s){p.f-=25;endPvp(`${who} won, ${o.s} to ${a}. You lose 25 focus.`)}else endPvp(`Draw, ${a} all.`)}
+else if(!q||Date.now()-pvp.wait>60000)endPvp('Your friend did not finish. No result.');return}
+if(st!=='play'||p.safe>0)return;
+for(const q of all){const o=q.presence.duel;if(o&&o.vs===me2&&o.s===null&&!done.has(o.id))return startPvp(q,Date.now()+Math.random());
+if(q.presence.st==='play'&&d(p,q.presence)<50&&me2<q.peer)return startPvp(q,Date.now()+Math.random())}}
+function duel(b){shots=[];st='quiz';keys={};touch=null;let need=Math.max(1,b.n-Math.floor(p.n/3)),note='';
+const go=()=>ask(`${note}Duel with ${b.name} (${b.n} notes). Correct answers needed: ${need}. Focus: ${p.f}`,(ok,a)=>{
+if(ok){need--;note='Correct. '}else{p.f-=25;note=`Missed. It was ${a}. `}
+if(p.f<=0)return out();
+if(need<=0){p.n+=b.n;bots=bots.filter(x=>x!==b);p.safe=2;addRP(10);if(!bots.length)return win();box.hidden=true;st='play'}else go()});go()}
+function exam(){st='quiz';let i=0,s=0;const go=()=>ask(`Final exam, question ${i+1} of 5. Score: ${s}`,ok=>{s+=ok;if(++i<5)return go();
+s>=3?(addRP(50),end("You topped it",`You scored ${s} of 5. 50 bonus RP.`)):end("So close",`You scored ${s} of 5. You need 3 for the bonus.`)});go()}
+function move(dt,sp){let x=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),y=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+if(keys.q)yaw+=2*dt;if(keys.e)yaw-=2*dt;
+if(x||y){touch=null;[x,y]=[x*Math.cos(yaw)+y*Math.sin(yaw),y*Math.cos(yaw)-x*Math.sin(yaw)]}
+else if(touch){x=touch.x-p.x;y=touch.y-p.y;if(Math.hypot(x,y)<8){touch=null;x=y=0}}
+const l=Math.hypot(x,y);
+if(l){p.x=Math.min(W,Math.max(0,p.x+x/l*sp*dt));p.y=Math.min(W,Math.max(0,p.y+y/l*sp*dt))}}
+function update(dt){if(room&&p&&(sent+=dt)>.1){sent=0;room.presence({x:Math.round(p.x),y:Math.round(p.y),n:p.n,st}).catch(()=>{});checkPvp();const ids=friends().map(q=>q.by).filter(Boolean);if(uc&&ids.length)uc.profiles(ids).then(ps=>ids.forEach(i=>names[i]=ps[i].name))}
+if(st==='drop'){move(dt,260);p.h-=dt/4;if(p.h<=0){st='play';p.safe=3;push(p);bots.forEach(push)}return}
+if(st!=='play')return;t+=dt;p.safe-=dt;move(dt,190);zone=Math.max(170,1000-t*11);
+if(d(p,{x:C,y:C})>zone){p.hurt=(p.hurt||0)+dt;if(p.hurt>.5){p.hurt=0;p.f-=5;if(p.f<=0)return out()}}
+notes=notes.filter(n=>{if(d(n,p)<26){p.n++;p.f=Math.min(100,p.f+5);return false}return true});
+push(p);
+for(const b of bots){const hunt=p.safe<=0&&d(b,p)<260&&sees(b,p);let go=true;
+if(hunt){b.a=Math.atan2(p.y-b.y,p.x-b.x);b.cool=(b.cool??1)-dt;if(b.cool<=0){b.cool=R(2,3.5);shots.push({x:b.x,y:b.y,vx:Math.cos(b.a)*260,vy:Math.sin(b.a)*260,life:1.4})}}
+else{let k=blocks[0];for(const o of blocks)if(d(o,b)<d(k,b))k=o;const n=d(k,p)||1,h={x:k.x+(k.x-p.x)/n*48,y:k.y+(k.y-p.y)/n*48};b.a=Math.atan2(h.y-b.y,h.x-b.x);go=d(h,b)>6}
+if(d(b,{x:C,y:C})>zone-40){b.a=Math.atan2(C-b.y,C-b.x);go=true}
+if(go){b.x+=Math.cos(b.a)*80*dt;b.y+=Math.sin(b.a)*80*dt;push(b)}
+if(p.safe<=0&&d(b,p)<34)return duel(b)}
+shots=shots.filter(o=>{o.x+=o.vx*dt;o.y+=o.vy*dt;o.life-=dt;if(o.life<=0||blocks.some(k=>d(k,o)<28))return false;if(d(o,p)<20){p.f-=8;return false}return true});if(p.f<=0)return out();
+}
+let ren;try{ren=new THREE.WebGLRenderer({canvas:cv,antialias:true})}catch(e){}
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,1,5000),things=new Map();
+const grain=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<4096;i++){const v=170+Math.random()*85|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(i%64*2,(i>>6)*2,2,2)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})();
+const mat=(c,roughness,metalness)=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),roughness,metalness,roughnessMap:grain,bumpMap:grain,bumpScale:.6,envMapIntensity:.8});
+if(ren){ren.outputEncoding=THREE.sRGBEncoding;ren.toneMappingExposure=.65;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFShadowMap;
+const hw=256,hh=128,px=new Float32Array(hw*hh*4);for(let j=0;j<hh;j++)for(let i=0;i<hw;i++){const v=j/(hh-1),sun=Math.exp(-((i-60)**2+(j-95)**2)/40)*30,hz=Math.exp(-((v-.5)**2)*40),up=v>.5;
+px.set([(up?.25:.18)+hz*.7+sun,(up?.4:.13)+hz*.5+sun*.85,(up?.75:.09)+hz*.35+sun*.6,1],(j*hw+i)*4)}
+const hdr=new THREE.DataTexture(px,hw,hh,THREE.RGBAFormat,THREE.FloatType);hdr.needsUpdate=true;
+scene.environment=new THREE.PMREMGenerator(ren).fromEquirectangular(hdr).texture}
+function mesh(geo,c,x,y,z,par=scene,ro=.8,me=0){const m=new THREE.Mesh(geo,mat(c,ro,me));m.castShadow=m.receiveShadow=true;m.position.set(x,y,z);par.add(m);return m}
+const box3=(a,b,c)=>new THREE.BoxGeometry(a,b,c);
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x8a6a4a,.5));const sun=new THREE.DirectionalLight(0xfff0d0,1.8);sun.position.set(C+500,900,C+300);sun.target.position.set(C,0,C);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.radius=5;Object.assign(sun.shadow.camera,{left:-1100,right:1100,top:1100,bottom:-1100,near:100,far:2500});scene.add(sun,sun.target);
+const ground=mesh(new THREE.PlaneGeometry(W,W),0xb9c2d0,C,0,C,scene,.95);ground.rotation.x=-Math.PI/2;
+const grid=new THREE.GridHelper(W,28,0x8fa8d4,0xb4c6e4);grid.position.set(C,1,C);scene.add(grid);
+mesh(box3(90,60,70),0xd9a066,C,30,C);mesh(new THREE.ConeGeometry(70,40,4),0xc9363f,C,80,C,scene,.35,.6).rotation.y=Math.PI/4;
+for(let i=0;i<60;i++){const h=40+(i*37%90),a=i%4,o=(i>>2)*95,x=a<2?o:a===2?-60:W+60,z=a>1?o:a?W+60:-60;mesh(box3(60,h,60),[0xd9a066,0x8fa8d4,0xe8c38f,0xb9776b][i*7%4],x,h/2,z)}
+const ring=new THREE.Mesh(new THREE.CylinderGeometry(1,1,50,64,1,true),new THREE.MeshBasicMaterial({color:0xc9363f,transparent:true,opacity:.3,side:THREE.DoubleSide}));scene.add(ring);
+if(ren&&THREE.Reflector)[[-190,120],[200,-150],[40,260]].forEach(([x,z])=>{const m=new THREE.Reflector(new THREE.CircleGeometry(80,40),{textureWidth:512,textureHeight:512,color:0x8899aa,clipBias:.003});m.rotation.x=-Math.PI/2;m.position.set(C+x,3,C+z);scene.add(m)});
+scene.fog=new THREE.FogExp2(0xffffff,.0006);
+const puff=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const mist=Array.from({length:45},()=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:puff,transparent:true,opacity:.13,depthWrite:false}));m.position.set(R(0,W),R(15,50),R(0,W));m.scale.set(R(220,380),R(60,110),1);scene.add(m);return m});
+const dust=new Float32Array(2100);for(let i=0;i<2100;i+=3)dust.set([R(0,W),R(0,300),R(0,W)],i);
+const dgeo=new THREE.BufferGeometry();dgeo.setAttribute('position',new THREE.BufferAttribute(dust,3));
+scene.add(new THREE.Points(dgeo,new THREE.PointsMaterial({map:puff,color:0xffe2a0,size:7,transparent:true,opacity:.8,depthWrite:false})));
+function air(){mist.forEach((m,i)=>{m.position.x=(m.position.x+.15+i%3*.08)%W});for(let i=1;i<2100;i+=3)dust[i]=(dust[i]+.3)%300;dgeo.attributes.position.needsUpdate=true;scene.fog.color.copy(scene.background)}
+blocks.forEach(k=>{if(k.tree){mesh(new THREE.CylinderGeometry(9,12,45,8),0x7a5230,k.x,22,k.y);mesh(new THREE.SphereGeometry(30,12,10),0x3f7d45,k.x,65,k.y)}else mesh(box3(50,55,50),0xa8743f,k.x,27,k.y)});
+function label(t){const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');x.font='700 40px Kalam,cursive';x.textAlign='center';x.lineWidth=8;x.strokeStyle='#fff';x.strokeText(t,256,46);x.fillStyle='#17285c';x.fillText(t,256,46);
+const s=new THREE.Sprite(new THREE.SpriteMaterial({map:Object.assign(new THREE.CanvasTexture(c),{encoding:THREE.sRGBEncoding}),depthTest:false,toneMapped:false}));s.scale.set(150,19,1);return s}
+function person(color){const o=new THREE.Group();mesh(new THREE.CylinderGeometry(9,13,30,12),color,0,15,0,o,.6);mesh(new THREE.SphereGeometry(10,16,12),0xc68e62,0,40,0,o);mesh(box3(16,18,9),0x17285c,0,18,13,o);
+const ch=mesh(new THREE.SphereGeometry(34,16,8,0,7,0,1.3),0xffc928,0,65,0,o,.35,.1);ch.name='chute';ch.visible=false;return o}
+function place(key,make,x,y,z,text,seen){let e=things.get(key);if(!e){e={o:make()};scene.add(e.o);things.set(key,e)}
+if(text!==e.t){if(e.l){e.o.remove(e.l);e.l.material.map.dispose();e.l.material.dispose()}e.l=label(text);e.l.position.y=66;e.o.add(e.l);e.t=text}
+const moved=Math.hypot(x-e.o.position.x,z-e.o.position.z);if(moved>.3)e.o.rotation.y=Math.atan2(e.o.position.x-x,e.o.position.z-z);e.o.position.set(x,y+(moved>.3?Math.abs(Math.sin(performance.now()/90))*5:0),z);seen.add(key);return e.o}
+function draw(){if(!ren||!p)return;const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+scene.background=new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--paper').trim());
+const seen=new Set(),up=st==='drop'?Math.max(0,p.h)*500:0;
+const me3=place(p,()=>person(0x2e9e6b),p.x,up,p.y,'You',seen);me3.getObjectByName('chute').visible=st==='drop';
+bots.forEach((b,i)=>{const o=place(b,()=>person(0xc9363f),b.x,st==='drop'?Math.max(0,p.h)*(380+i*40):0,b.y,b.name+' · '+b.n,seen);o.getObjectByName('chute').visible=st==='drop'});
+shots.forEach(q=>{let e=things.get(q);if(!e){e={o:new THREE.Group()};mesh(new THREE.SphereGeometry(7,8,6),0xffffff,0,0,0,e.o);scene.add(e.o);things.set(q,e)}e.o.position.set(q.x,26,q.y);seen.add(q)});
+friends().forEach(q=>{const f=q.presence;place(q.peer,()=>person(0x8e4fd1),f.x,0,f.y,nameOf(q).slice(0,20)+' · '+(Number(f.n)||0),seen)});
+notes.forEach(n=>{let e=things.get(n);if(!e){e={o:new THREE.Group()};mesh(box3(20,5,26),0xffd23c,0,0,0,e.o,.25,.8);scene.add(e.o);things.set(n,e)}e.o.position.set(n.x,14,n.y);e.o.rotation.y=performance.now()/600;seen.add(n)});
+for(const[k,e]of things)if(!seen.has(k)){scene.remove(e.o);things.delete(k)}
+ring.position.set(C,25,C);ring.scale.set(zone,1,zone);
+const flat=Math.cos(pit)*dist;cam.position.lerp(new THREE.Vector3(p.x+Math.sin(yaw)*flat,up+Math.sin(pit)*dist,p.y+Math.cos(yaw)*flat),.18);cam.lookAt(p.x,up+10,p.y);radar();air();ren.render(scene,cam)}
+function radar(){const m=$('map').getContext('2d'),k=280/W,dot=(x,y,c,z)=>{m.fillStyle=c;m.beginPath();m.arc(x*k,y*k,z,0,7);m.fill()};
+m.clearRect(0,0,280,280);m.strokeStyle='#c9363f';m.lineWidth=3;m.beginPath();m.arc(C*k,C*k,zone*k,0,7);m.stroke();
+m.fillStyle='#d9a066';m.fillRect(C*k-8,C*k-8,16,16);blocks.forEach(k=>dot(k.x,k.y,'#8a93a6',5));notes.forEach(n=>dot(n.x,n.y,'#c9a400',3));bots.forEach(b=>dot(b.x,b.y,'#c9363f',7));
+friends().forEach(q=>dot(q.presence.x,q.presence.y,'#8e4fd1',7));dot(p.x,p.y,'#2e9e6b',9)}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();
+if(p){$('a').textContent='Focus '+Math.max(0,p.f);$('b').textContent='Notes '+p.n;$('c').textContent=st==='drop'?'Steer your landing':bots.length?'Rivals '+bots.length:'Online: '+friends().length+' others'}requestAnimationFrame(loop)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys[e.key.length>1?e.key:e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.length>1?e.key:e.key.toLowerCase()]=0);
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,moved:0}};
+cv.onpointermove=e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;down.x=e.clientX;down.y=e.clientY;down.moved+=Math.abs(dx)+Math.abs(dy);
+if(down.moved>6){yaw-=dx*.008;pit=Math.min(1.45,Math.max(.2,pit+dy*.005))}};
+cv.onpointerup=e=>{if(down&&down.moved<=6&&ren&&p){const q=cv.getBoundingClientRect(),ray=new THREE.Raycaster(),hit=new THREE.Vector3();
+ray.setFromCamera({x:(e.clientX-q.left)/q.width*2-1,y:1-(e.clientY-q.top)/q.height*2},cam);
+if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))touch={x:Math.min(W,Math.max(0,hit.x)),y:Math.min(W,Math.max(0,hit.z))}}down=null};
+cv.onpointercancel=()=>down=null;
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(1100,Math.max(180,dist+e.deltaY*.6))},{passive:false});
+$('home').onclick=()=>{if(st!=='menu'&&st!=='login')menu()};
+login();if(!ren)box.textContent='This device cannot show 3D graphics. Try another browser.';requestAnimationFrame(loop);
+</script><div id='pl' style='position:fixed;left:8px;top:56px;background:var(--paper);padding:0 8px;pointer-events:none'></div><script src='/online.js'></script></body></html>
