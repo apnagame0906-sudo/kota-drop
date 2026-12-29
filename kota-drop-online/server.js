@@ -21,9 +21,21 @@ for(const a of free)for(const b of free)if(a!==b&&!a.duel&&!b.duel&&dist(a,b)<50
 const live=[...r.players.values()].filter(p=>p.alive);
 if(live.length<=1||el>180){r.phase='over';r.duels.clear();r.winner=live.sort((a,b)=>b.n-a.n||b.f-a.f)[0]?.id??null}}
 setInterval(()=>rooms.forEach(r=>{tick(r);all(r);if([...r.players.values()].every(p=>!p.ws&&Date.now()-p.gone>60000))rooms.delete(r.code)}),100);
-let next=1;new WebSocketServer({server,maxPayload:2000}).on('connection',ws=>{let r,p;
+const crypto=require('crypto'),sessions=new Map(),mem=new Map(),tries=new Map(),URL_=process.env.UPSTASH_REDIS_REST_URL,KEY=process.env.UPSTASH_REDIS_REST_TOKEN;
+async function db(...cmd){const res=await fetch(URL_,{method:'POST',headers:{authorization:'Bearer '+KEY},body:JSON.stringify(cmd)});const j=await res.json();if(!res.ok||j.error)throw Error('database');return j.result}
+const getUser=async k=>URL_?JSON.parse(await db('HGET','users',k)||'null'):mem.get(k);
+const addUser=async(k,v)=>URL_?await db('HSETNX','users',k,JSON.stringify(v))===1:mem.has(k)?false:!!mem.set(k,v);
+const hash=(pw,salt)=>new Promise((ok,no)=>crypto.scrypt(pw,salt,32,(e,h)=>e?no(e):ok(h)));
+async function auth(m,ip){const now=Date.now(),t=tries.get(ip)||{n:0,at:now};if(now-t.at>60000){t.n=0;t.at=now}tries.set(ip,t);if(++t.n>30)return{e:'Too many tries. Wait a minute.'};
+const user=String(m.user||'').trim(),pw=String(m.pass||''),k=user.toLowerCase();
+if(!/^[A-Za-z0-9_]{3,14}$/.test(user))return{e:'Username: 3 to 14 letters, numbers or _'};if(pw.length<6||pw.length>72)return{e:'Password: 6 to 72 characters'};
+if(m.t==='signup'){const salt=crypto.randomBytes(16).toString('hex');if(!await addUser(k,{user,salt,hash:(await hash(pw,salt)).toString('hex')}))return{e:'That username already exists. Log in instead.'}}
+const u=await getUser(k);if(!u||!crypto.timingSafeEqual(await hash(pw,u.salt),Buffer.from(u.hash,'hex')))return{e:'Wrong username or password'};
+const token=crypto.randomUUID();sessions.set(token,u.user);return{user:u.user,token}}
+let next=1;new WebSocketServer({server,maxPayload:2000}).on('connection',(ws,req)=>{let r,p;const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').pop().trim();
 ws.on('message',raw=>{let m;try{m=JSON.parse(raw)}catch{return}if(!m)return;const fail=e=>ws.send(JSON.stringify({t:'error',e}));
-if(!p){const name=String(m.name||'Player').trim().slice(0,14)||'Player';
+if(!p){if(m.t==='signup'||m.t==='login')return auth(m,ip).then(a=>ws.send(JSON.stringify(a.e?{t:'autherror',e:a.e}:{t:'auth',...a}))).catch(()=>ws.send(JSON.stringify({t:'autherror',e:'Accounts are unavailable. Try again.'})));
+const name=sessions.get(m.auth);if(!name&&m.t!=='rejoin')return ws.send(JSON.stringify({t:'autherror',e:'Please log in.'}));
 if(m.t==='create'){const code=Math.random().toString(36).slice(2,7).toUpperCase();r={code,players:new Map(),phase:'lobby',notes:[],duels:new Set(),zone:1000};rooms.set(code,r)}
 else{r=rooms.get(String(m.code||'').toUpperCase());if(!r)return fail('Room not found')}
 if(m.t==='rejoin'){p=[...r.players.values()].find(x=>x.token===m.token);if(!p)return fail('Session expired');p.ws?.close();p.ws=ws;if(p.duel)send(p,{t:'q',i:p.duel.i,q:p.duel.q[0],o:p.duel.o,vs:'your rival',score:p.duel.score.get(p)})}
