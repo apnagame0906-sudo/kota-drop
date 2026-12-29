@@ -44,8 +44,8 @@ let rp=0;try{rp=+localStorage.getItem('rp')||0}catch(e){}
 function addRP(n){rp+=n;try{localStorage.setItem('rp',rp)}catch(e){}}
 const rank=()=>rp>=1500?'AIR 1':rp>=800?'Topper':rp>=300?'Achiever':'Fresher';
 function menu(){st='menu';pvp=null;share2(null);show(`<h1>Kota Drop</h1><p>Rank: <b>${rank()}</b>, ${rp} RP</p><p id='who'></p>`,[["▶ Play",start],["How to play",help],["🔗 Share with friends",share]]);$('who').textContent='Player: '+(me||'Unverified guest')}
-function share(){const u='https://claude.ai/artifact/NvQPxL14abH8rm8gs4VMzm';
-show(`<p><b>Invite your friends</b></p><p>1. Press Claude’s Share button (outside the game) and add each friend.<br>2. Send them this link.</p><input id='ln' readonly value='${u}' style='width:100%;font:inherit;padding:8px;user-select:text'><p id='ok' role='status'></p>`,[["Copy link",()=>{$('ln').select();const fail=()=>$('ok').textContent='Select the link and copy it by hand.';try{navigator.clipboard.writeText(u).then(()=>$('ok').textContent='Link copied.',fail)}catch(e){fail()}}],["Back",menu]])}
+function share(){const u='https://kota-drop-1.onrender.com';
+show(`<p><b>Invite your friends</b></p><p>Send this link to your friends. Each one signs up, then joins with your room code.</p><input id='ln' readonly value='${u}' style='width:100%;font:inherit;padding:8px;user-select:text'><p id='ok' role='status'></p>`,[["Copy link",()=>{$('ln').select();const fail=()=>$('ok').textContent='Select the link and copy it by hand.';try{navigator.clipboard.writeText(u).then(()=>$('ok').textContent='Link copied.',fail)}catch(e){fail()}}],["Back",menu]])}
 function help(){show("<p>WASD or arrows move. Click the game, then move the mouse to look around. Esc frees the mouse, scroll zooms. On touch screens, tap to walk and drag to look.</p><p>Collect notes and bump into rivals to duel. Each question has 15 seconds. Bump into a friend for a 3-question duel. Stay inside the red ring. Rivals throw paper balls, so use crates and trees as cover. Defeat all 7 to win.</p><p>Each rival is 10 RP, victory is 100 RP and the bonus exam is 50 RP. Friends playing now show up on your map.</p>",[["Back",menu]])}
 function win(){st='end';addRP(100);show("<canvas id='post' width='600' height='760' style='position:static;width:100%;height:auto'></canvas><p>Screenshot your poster to share it.</p>",[["Bonus exam (+50 RP)",exam],["Play again",start],["Main menu",menu]]);
 const x=$('post').getContext('2d'),txt=(t,y,z,c)=>{x.font=`700 ${z}px Kalam,cursive`;x.fillStyle=c;x.fillText(t,300,y,540)};
@@ -169,5 +169,5 @@ if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))touch
 cv.onpointercancel=()=>down=null;
 cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(1100,Math.max(180,dist+e.deltaY*.6))},{passive:false});
 $('home').onclick=()=>{if(st!=='menu'&&st!=='login')menu()};
-login();if(!ren)box.textContent='This device cannot show 3D graphics. Try another browser.';requestAnimationFrame(loop);
+menu();if(!ren)box.textContent='This device cannot show 3D graphics. Try another browser.';requestAnimationFrame(loop);
 </script><div id='pl' style='position:fixed;left:8px;top:56px;background:var(--paper);padding:0 8px;pointer-events:none'></div><script src='/online.js'></script></body></html>
