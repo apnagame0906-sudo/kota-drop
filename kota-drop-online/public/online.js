@@ -1,16 +1,23 @@
-let me2=null;try{me2=JSON.parse(sessionStorage.getItem('acct'))}catch(e){}
-const keep=a=>{me2=a;try{a?sessionStorage.setItem('acct',JSON.stringify(a)):sessionStorage.removeItem('acct')}catch(e){}};
+let me2=null;try{me2=JSON.parse(localStorage.getItem('acct'))}catch(e){}
+const keep=a=>{me2=a;try{a?localStorage.setItem('acct',JSON.stringify(a)):localStorage.removeItem('acct')}catch(e){}};
 let net=null,my=null,S=null,sess=null,sentAt=0,paid=false;const others=new Map(),local={update,menu,friends,nameOf};
 const tx=m=>net?.readyState===1&&net.send(JSON.stringify(m));
 function connect(first){net=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);net.onopen=()=>tx(first);net.onmessage=e=>on(JSON.parse(e.data));
 net.onclose=()=>{if(!sess&&$('er'))lobby('Could not reach the server. Try again.');if(sess){$('a').textContent='Reconnecting…';setTimeout(()=>sess&&connect({t:'rejoin',...sess}),1500)}}}
 function leave(){sess=null;if(net){net.onclose=null;net.close()}net=S=null;others.clear();$('pl').textContent='';update=local.update;friends=local.friends;nameOf=local.nameOf}
-menu=function(){leave();local.menu();const b=document.createElement('button');b.textContent='🌐 Play online with friends';b.onclick=()=>me2?lobby():loginPage();box.append(b)};
-function loginPage(msg,signup){leave();st='menu';show(`<h1>${signup?'Sign up':'Log in'}</h1><label>Username<input id='us' maxlength='14' autocomplete='username' style='width:100%;font:inherit;padding:8px;user-select:text'></label><label>Password<input id='pw' type='password' maxlength='72' autocomplete='${signup?'new-password':'current-password'}' style='width:100%;font:inherit;padding:8px;user-select:text'></label><label><input type='checkbox' id='see'> Show password</label><p id='er' role='alert'></p>`,[[signup?'Create account':'Log in',()=>{const m={t:signup?'signup':'login',user:$('us').value,pass:$('pw').value};leave();$('er').textContent='Please wait…';connect(m)}],[signup?'I already have an account':'New here? Sign up',()=>loginPage('',!signup)],["Back",menu]]);$('see').onchange=()=>$('pw').type=$('see').checked?'text':'password';$('er').textContent=msg||''}
+menu=function(){if(!me2)return loginPage();leave();me=me2.user;local.menu();const b=document.createElement('button');b.textContent='🌐 Play online with friends';b.onclick=()=>lobby();box.append(b)};
+let form={},mode='login';
+const field=(id,label,type,auto)=>`<label>${label}<input id='${id}' type='${type}' autocomplete='${auto}' style='display:block;width:100%;font:inherit;padding:8px;user-select:text'></label>`;
+function ask2(t,extra){const m={t,...form,...extra};leave();$('er').textContent='Please wait…';connect(m)}
+function loginPage(msg,to){leave();st='login';mode=to||mode;const up=mode==='signup',otp=mode==='code';
+show(`<h1>Kota Drop</h1><p><b>${otp?'Check your email':up?'Sign up':'Log in'}</b></p>${otp?field('co','6-digit code (check spam too)','text','one-time-code'):(up?field('us','Username','text','username'):'')+field('em','Email address','email','email')+field('pw','Password','password',up?'new-password':'current-password')}<p id='er' role='alert'></p>`,
+otp?[['Verify',()=>ask2('verify',{code:$('co').value})],['Back to sign up',()=>loginPage('','signup')]]:[[up?'Send code':'Log in',()=>{form={email:$('em').value,pass:$('pw').value,user:up?$('us').value:''};ask2(up?'signup':'login')}],[up?'I already have an account':'New here? Sign up',()=>loginPage('',up?'login':'signup')]]);
+if(!otp){$('em').value=form.email||'';if(up)$('us').value=form.user||''}$('er').textContent=msg||''}
 function lobby(msg){st='menu';show("<h1>Online</h1><p id='as'></p><input id='cd' maxlength='5' placeholder='Room code'><p id='er' role='alert'></p>",[["Create room",()=>go('create')],["Join room",()=>go('join')],["Log out",()=>{keep(null);loginPage()}],["Back",menu]]);$('as').textContent='Logged in as '+me2.user;$('er').textContent=msg||''}
 function go(t){const m={t,auth:me2.token,code:$('cd').value.trim()};if(t==='join'&&!m.code)return $('er').textContent='Type the room code first.';leave();$('er').textContent='Connecting… this can take a minute if the server was asleep.';box.querySelectorAll('button').forEach(b=>{if(b.textContent!=='Back')b.disabled=true});connect(m)}
-function on(m){if(m.t==='autherror'){const up=$('pw')?.autocomplete==='new-password';keep(null);return loginPage(m.e,up)}
-if(m.t==='auth'){keep({user:m.user,token:m.token});leave();return lobby()}
+function on(m){if(m.t==='autherror'){keep(null);return loginPage(m.e)}
+if(m.t==='code')return loginPage('We sent a code to '+form.email,'code');
+if(m.t==='auth'){keep({user:m.user,token:m.token});form={};leave();if(st==='login'||st==='menu')menu();return}
 if(m.t==='error'){leave();return lobby(m.e)}
 if(m.t==='joined'){my=m.id;sess={code:m.code,token:m.token};begin(m.x,m.y);st='wait';update=netUpdate;friends=()=>[...others.values()];nameOf=q=>q.name}
 if(m.t==='spawn'){begin(m.x,m.y);st='drop';paid=false;box.hidden=true}
@@ -29,4 +36,5 @@ if(m.phase==='over'&&was!=='over'){const w=m.players.find(q=>q.id===m.winner);if
 function netUpdate(dt){for(const o of others.values()){const k=Math.min(1,dt*12);o.presence.x+=(o.to.x-o.presence.x)*k;o.presence.y+=(o.to.y-o.presence.y)*k}
 if(st==='drop'){p.h-=dt/4;if(p.h<=0){st='play';push(p)}}else if(st==='play'){move(dt,190);push(p)}else return;
 if((sentAt+=dt)>.066){sentAt=0;tx({t:'pos',x:p.x,y:p.y})}}
-$('home').onclick=()=>menu();menu();
+$('home').onclick=()=>menu();
+if(me2){menu();connect({t:'me',auth:me2.token})}else loginPage();
