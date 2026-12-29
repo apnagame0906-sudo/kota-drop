@@ -1,11 +1,11 @@
 let net=null,my=null,S=null,sess=null,sentAt=0,paid=false;const others=new Map(),local={update,menu,friends,nameOf};
 const tx=m=>net?.readyState===1&&net.send(JSON.stringify(m));
 function connect(first){net=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);net.onopen=()=>tx(first);net.onmessage=e=>on(JSON.parse(e.data));
-net.onclose=()=>{if(sess){$('a').textContent='Reconnecting…';setTimeout(()=>sess&&connect({t:'rejoin',...sess}),1500)}}}
+net.onclose=()=>{if(!sess&&$('er'))lobby('Could not reach the server. Try again.');if(sess){$('a').textContent='Reconnecting…';setTimeout(()=>sess&&connect({t:'rejoin',...sess}),1500)}}}
 function leave(){sess=null;net?.close();net=S=null;others.clear();$('pl').textContent='';update=local.update;friends=local.friends;nameOf=local.nameOf}
-menu=function(){leave();local.menu();const b=document.createElement('button');b.textContent='🌐 Play online with friends';b.onclick=lobby;box.append(b)};
+menu=function(){leave();local.menu();const b=document.createElement('button');b.textContent='🌐 Play online with friends';b.onclick=()=>lobby();box.append(b)};
 function lobby(msg){st='menu';show("<h1>Online</h1><input id='nm' maxlength='14' placeholder='Your name'> <input id='cd' maxlength='5' placeholder='Room code'><p id='er' role='alert'></p>",[["Create room",()=>go('create')],["Join room",()=>go('join')],["Back",menu]]);$('er').textContent=msg||''}
-function go(t){const m={t,name:$('nm').value,code:$('cd').value};leave();connect(m)}
+function go(t){const m={t,name:$('nm').value,code:$('cd').value.trim()};if(t==='join'&&!m.code)return $('er').textContent='Type the room code first.';leave();$('er').textContent='Connecting… this can take a minute if the server was asleep.';box.querySelectorAll('button').forEach(b=>{if(b.textContent!=='Back')b.disabled=true});connect(m)}
 function on(m){if(m.t==='error'){leave();return lobby(m.e)}
 if(m.t==='joined'){my=m.id;sess={code:m.code,token:m.token};begin(m.x,m.y);st='wait';update=netUpdate;friends=()=>[...others.values()];nameOf=q=>q.name}
 if(m.t==='spawn'){begin(m.x,m.y);st='drop';paid=false;box.hidden=true}
