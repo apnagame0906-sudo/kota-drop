@@ -26,15 +26,32 @@ async function db(...cmd){const res=await fetch(URL_,{method:'POST',headers:{aut
 const getUser=async k=>URL_?JSON.parse(await db('HGET','users',k)||'null'):mem.get(k);
 const addUser=async(k,v)=>URL_?await db('HSETNX','users',k,JSON.stringify(v))===1:mem.has(k)?false:!!mem.set(k,v);
 const hash=(pw,salt)=>new Promise((ok,no)=>crypto.scrypt(pw,salt,32,(e,h)=>e?no(e):ok(h)));
-async function auth(m,ip){const now=Date.now(),t=tries.get(ip)||{n:0,at:now};if(now-t.at>60000){t.n=0;t.at=now}tries.set(ip,t);if(++t.n>30)return{e:'Too many tries. Wait a minute.'};
-const user=String(m.user||'').trim(),pw=String(m.pass||''),k=user.toLowerCase();
-if(!/^[A-Za-z0-9_]{3,14}$/.test(user))return{e:'Username: 3 to 14 letters, numbers or _'};if(pw.length<6||pw.length>72)return{e:'Password: 6 to 72 characters'};
-if(m.t==='signup'){const salt=crypto.randomBytes(16).toString('hex');if(!await addUser(k,{user,salt,hash:(await hash(pw,salt)).toString('hex')}))return{e:'That username already exists. Log in instead.'}}
-const u=await getUser(k);if(!u||!crypto.timingSafeEqual(await hash(pw,u.salt),Buffer.from(u.hash,'hex')))return{e:'Wrong username or password'};
-const token=crypto.randomUUID();sessions.set(token,u.user);return{user:u.user,token}}
+const pending=new Map(),BREVO=process.env.BREVO_API_KEY,FROM=process.env.MAIL_FROM;
+async function mail(to,code){if(!BREVO)return console.log('VERIFY CODE for '+to+': '+code);
+const r=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':BREVO,'content-type':'application/json'},body:JSON.stringify({sender:{name:'Kota Drop',email:FROM},to:[{email:to}],subject:'Your Kota Drop code',textContent:'Your code is '+code+'. It expires in 10 minutes. If you did not ask for it, ignore this email.'})});if(!r.ok)throw Error('mail '+r.status)}
+const login=u=>{const token=crypto.randomUUID();sessions.set(token,u.user);return{t:'auth',user:u.user,token}},no=e=>({t:'autherror',e});
+async function auth(m,ip){if(m.t==='me'){const user=sessions.get(m.auth);return user?{t:'auth',user,token:m.auth}:no('Please log in.')}
+const now=Date.now(),t=tries.get(ip)||{n:0,at:now};if(now-t.at>60000){t.n=0;t.at=now}tries.set(ip,t);if(++t.n>60)return no('Too many tries. Wait a minute.');
+const email=String(m.email||'').trim().toLowerCase(),pw=String(m.pass||''),user=String(m.user||'').trim();
+if(m.t==='verify'){const p=pending.get(email);if(!p||now>p.exp||++p.tries>5){pending.delete(email);return no('Code expired. Sign up again.')}
+if(String(m.code||'').trim()!==p.code)return no('Wrong code');pending.delete(email);
+if(!await addUser('n:'+p.user.toLowerCase(),{email}))return no('That username is taken. Sign up again.');
+if(!await addUser('e:'+email,{user:p.user,salt:p.salt,hash:p.hash}))return no('That email already has an account. Log in.');return login(p)}
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>100)return no('Enter a valid email address');
+if(pw.length<6||pw.length>72)return no('Password: 6 to 72 characters');
+const u=await getUser('e:'+email);
+if(m.t==='login')return u&&crypto.timingSafeEqual(await hash(pw,u.salt),Buffer.from(u.hash,'hex'))?login(u):no('Wrong email or password');
+if(!/^[A-Za-z0-9_]{3,14}$/.test(user))return no('Username: 3 to 14 letters, numbers or _');
+if(u)return no('That email already has an account. Log in.');
+if(await getUser('n:'+user.toLowerCase()))return no('That username is taken');
+if(now-(pending.get(email)?.sent||0)<60000)return no('Wait a minute before asking for another code.');
+const salt=crypto.randomBytes(16).toString('hex'),code=String(crypto.randomInt(100000,1000000));
+pending.set(email,{user,salt,hash:(await hash(pw,salt)).toString('hex'),code,exp:now+600000,sent:now,tries:0});
+try{await mail(email,code)}catch(e){console.error(e.message);pending.delete(email);return no('Could not send the email. Try again later.')}
+return{t:'code'}}
 let next=1;new WebSocketServer({server,maxPayload:2000}).on('connection',(ws,req)=>{let r,p;const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').pop().trim();
 ws.on('message',raw=>{let m;try{m=JSON.parse(raw)}catch{return}if(!m)return;const fail=e=>ws.send(JSON.stringify({t:'error',e}));
-if(!p){if(m.t==='signup'||m.t==='login')return auth(m,ip).then(a=>ws.send(JSON.stringify(a.e?{t:'autherror',e:a.e}:{t:'auth',...a}))).catch(()=>ws.send(JSON.stringify({t:'autherror',e:'Accounts are unavailable. Try again.'})));
+if(!p){if(['signup','login','verify','me'].includes(m.t))return auth(m,ip).then(a=>ws.send(JSON.stringify(a))).catch(()=>ws.send(JSON.stringify(no('Accounts are unavailable. Try again.'))));
 const name=sessions.get(m.auth);if(!name&&m.t!=='rejoin')return ws.send(JSON.stringify({t:'autherror',e:'Please log in.'}));
 if(m.t==='create'){const code=Math.random().toString(36).slice(2,7).toUpperCase();r={code,players:new Map(),phase:'lobby',notes:[],duels:new Set(),zone:1000};rooms.set(code,r)}
 else{r=rooms.get(String(m.code||'').toUpperCase());if(!r)return fail('Room not found')}
