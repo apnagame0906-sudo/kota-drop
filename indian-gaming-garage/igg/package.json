@@ -1,0 +1,2 @@
+{"name":"indian-gaming-garage","type":"module","scripts":{"start":"tsx server.ts","test":"node test.mjs"},
+"dependencies":{"pg":"^8.13.0","ws":"^8.18.0","tsx":"^4.19.0"}}

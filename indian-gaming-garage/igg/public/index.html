@@ -1,0 +1,76 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Indian Gaming Garage</title>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;700&family=Rozha+One&display=swap" rel="stylesheet">
+<style>
+body{margin:0;overflow:hidden;font:16px Mukta,sans-serif;background:#1d2a5b;color:#fff}canvas{display:block}
+.box{position:fixed;background:#1d2a5bee;border:3px solid #f5b700;padding:12px;max-width:340px}
+h1{font:30px 'Rozha One',serif;color:#f5b700;margin:0}
+input,button{font:inherit;padding:6px 10px;margin:3px 0;border:0}button{background:#f5b700;color:#1d2a5b;font-weight:700;cursor:pointer}
+#menu{left:50%;top:50%;transform:translate(-50%,-50%)}#hud{left:10px;top:10px}#task{right:10px;top:10px}#chat{left:10px;bottom:10px;width:300px}
+#msg{left:50%;bottom:10px;transform:translateX(-50%)}#log{max-height:120px;overflow:auto}[hidden]{display:none}
+</style>
+<div class="box" id="menu"><h1>Indian Gaming Garage</h1><p>From a Small Garage to India's Gaming Empire!</p>
+<div id="auth"><input id="name" placeholder="Username"><input id="pass" type="password" placeholder="Password (8+)"><br><button id="login">Log in</button> <button id="register">Create account</button></div>
+<div id="lobby" hidden><button id="create">Create private room</button><br><input id="code" placeholder="Room code"> <button id="join">Join room</button></div></div>
+<div class="box" id="hud" hidden></div><div class="box" id="task" hidden></div>
+<div class="box" id="chat" hidden><div id="log"></div><input id="say" placeholder="Enter to chat" maxlength="140"></div>
+<div class="box" id="msg">WASD move, Shift run, Space jump, drag to look, E at the workbench</div>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+const $=id=>document.getElementById(id), scene=new T.Scene(), cam=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,100), ren=new T.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth,innerHeight);document.body.prepend(ren.domElement);
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};
+scene.background=new T.Color('#8fc7e8');scene.add(new T.HemisphereLight('#fff','#8a5a44',2.2));
+function box(w,h,d,c,x,y,z,to=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);to.add(m);return m}
+box(20,.2,20,'#b9906c',0,-.1,0);box(20,4,.3,'#c96f5a',0,2,-9);box(.3,4,14,'#d98a72',-9,2,-2);box(.3,4,14,'#d98a72',9,2,-2);
+box(3,.2,1.2,'#6b4226',0,1,-5);for(const x of[-1.3,1.3])box(.2,1,1,'#4a2c18',x,.5,-5);
+box(.5,.1,.4,'#1565c0',0,1.16,-5);box(.5,.5,.5,'#222',1,1.35,-5);box(1.6,.9,.1,'#111',-5,2,-8.8);box(1.6,.6,1,'#555',-5,.4,-7);
+function label(text,w,x,y,z,to=scene){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle='#1d2a5b';g.fillRect(0,0,512,96);g.fillStyle='#f5b700';g.font='bold 44px sans-serif';g.textAlign='center';g.fillText(text,256,62,500);
+const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.scale.set(w,w*96/512,1);s.position.set(x,y,z);to.add(s)}
+label('शर्मा गेमिंग गैराज  •  SIKAR',7,0,3.6,-8.6);
+function person(color,name){const g=new T.Group();box(.7,.9,.4,color,0,.95,0,g);box(.45,.45,.45,'#c68a62',0,1.65,0,g);box(.25,.5,.3,'#263238',-.18,.25,0,g);box(.25,.5,.3,'#263238',.18,.25,0,g);label(name,1.6,0,2.2,0,g);scene.add(g);return g}
+person('#0f8b8d','Customer (NPC)').position.set(2.2,0,-5);
+let ws,me=null,myId,inRoom=false,task=null,yaw=0,vy=0,last=0,sent=0;const others=new Map(),keys={};
+const send=m=>ws.readyState===1&&ws.send(JSON.stringify(m)), note=t=>$('msg').textContent=t;
+let token=sessionStorage.getItem('t'),room=null;
+function connect(){ws=new WebSocket(location.origin.replace(/^http/,'ws'));
+ ws.onopen=()=>token&&send({type:'resume',token});
+ ws.onclose=()=>{note('Connection lost. Reconnecting…');setTimeout(connect,2000)};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);
+  if(m.type==='auth'){token=m.token;myId=m.id;sessionStorage.setItem('t',token);$('auth').hidden=true;$('lobby').hidden=false;if(room)send({type:'join',code:room})}
+  if(m.type==='expired'||m.type==='replaced'){sessionStorage.clear();token=null;if(m.type==='replaced')ws.onclose=null;note(m.type==='expired'?'Session ended. Log in again.':'You logged in elsewhere.')}
+  if(m.type==='error'){note(m.text);if(m.text.startsWith('No room'))room=null}
+  if(m.type==='state'){$('hud').textContent=`₹${m.money}   Reputation ${m.reputation}`;task=m.task;if(!$('task').hidden)showTask()}
+  if(m.type==='paid'){note(`DF Player Mini plays! Customer paid ₹${m.amount}.`);beep()}
+  if(m.type==='roster'){room=m.code;inRoom=true;$('menu').hidden=true;$('hud').hidden=$('chat').hidden=false;note(`Room code ${m.code}. ${m.players.length}/8 players. Share the code with friends.`);
+   const ids=new Set(m.players.map(p=>p.id));
+   for(const[id,o]of others)if(!ids.has(id)){scene.remove(o.g);others.delete(id)}
+   for(const p of m.players){if(p.id===myId){if(!me){me=person('#f5b700',p.name)}me.position.set(p.x,p.y,p.z)}
+    else if(!others.has(p.id)){const g=person('#7b3fa0',p.name);g.position.set(p.x,p.y,p.z);others.set(p.id,{g,to:p})}}}
+  if(m.type==='move'){const o=others.get(m.id);if(o)o.to=m}
+  if(m.type==='snap'&&me){me.position.x=m.x;me.position.z=m.z}
+  if(m.type==='chat'){const d=document.createElement('div');d.textContent=`${m.name}: ${m.text}`;$('log').append(d);$('log').scrollTop=1e6}
+ }}
+connect();
+for(const t of['login','register'])$(t).onclick=()=>send({type:t,name:$('name').value,pass:$('pass').value});
+$('create').onclick=()=>send({type:'create'});$('join').onclick=()=>send({type:'join',code:$('code').value.trim()});
+function showTask(){const el=$('task');el.replaceChildren();el.hidden=false;const p=document.createElement('p');el.append(p);
+ if(!task){p.textContent='Mission complete: The first customer.';return}
+ p.textContent=`Customer budget ₹1,500. ${task.q}`;task.o.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>send({type:'answer',choice:i});el.append(b,document.createElement('br'))})}
+function beep(){const a=new AudioContext();[523,659,784].forEach((f,i)=>{const o=a.createOscillator();o.frequency.value=f;o.connect(a.destination);o.start(a.currentTime+i*.2);o.stop(a.currentTime+i*.2+.18)})}
+onkeydown=e=>{if(e.target.tagName==='INPUT'){if(e.key==='Enter'&&e.target.id==='say'){send({type:'chat',text:e.target.value});e.target.value='';e.target.blur()}return}
+ keys[e.code]=true;if(e.code==='Enter'&&inRoom){e.preventDefault();$('say').focus()}
+ if(e.code==='Escape')$('task').hidden=true;
+ if(e.code==='KeyE'&&me){if(Math.hypot(me.position.x,me.position.z+4)<3)showTask();else note('Walk to the workbench first.')}};
+onkeyup=e=>keys[e.code]=false;onblur=()=>Object.keys(keys).forEach(k=>keys[k]=false);
+ren.domElement.onpointermove=e=>{if(e.buttons)yaw-=e.movementX*.006};
+ren.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
+ if(me){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),p=me.position;
+  if(f||s){const v=(keys.ShiftLeft?7:4)*dt/Math.hypot(f,s),dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
+   p.x=T.MathUtils.clamp(p.x+dx,-8.6,8.6);p.z=T.MathUtils.clamp(p.z+dz,-8.6,8.6);me.rotation.y=Math.atan2(dx,dz)}
+  if(keys.Space&&p.y===0)vy=5;vy-=14*dt;p.y=Math.max(0,p.y+vy*dt);if(!p.y)vy=0;
+  if(now-sent>60){sent=now;send({type:'move',x:p.x,y:p.y,z:p.z,r:me.rotation.y})}
+  cam.position.set(p.x+Math.sin(yaw)*7,4.5,p.z+Math.cos(yaw)*7);cam.lookAt(p.x,1,p.z)}
+ else{cam.position.set(0,6,10);cam.lookAt(0,1,-4)}
+ for(const{g,to}of others.values()){const k=1-Math.exp(-12*dt);g.position.lerp(new T.Vector3(to.x,to.y,to.z),k);g.rotation.y=to.r}
+ ren.render(scene,cam)});
+</script>
